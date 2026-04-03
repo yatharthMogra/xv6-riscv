@@ -5,6 +5,7 @@
 #include "memlayout.h"
 #include "spinlock.h"
 #include "proc.h"
+#include "ringbuf.h"
 #include "vm.h"
 
 uint64
@@ -142,4 +143,38 @@ sys_procinfo(void)
     release(&p->lock);
   }
   return -1;
+}
+
+uint64
+sys_ringbuf_send(void)
+{
+  uint64 addr;
+  struct ringbuf_msg msg;
+  struct proc *p = myproc();
+
+  argaddr(0, &addr);
+  if(addr >= p->sz || addr + sizeof(msg) > p->sz)
+    return -1;
+  if(copyin(p->pagetable, (char*)&msg, addr, sizeof(msg)) < 0)
+    return -1;
+  if(ringbuf_global_enqueue(&msg) < 0)
+    return -1;
+  return 0;
+}
+
+uint64
+sys_ringbuf_recv(void)
+{
+  uint64 addr;
+  struct ringbuf_msg msg;
+  struct proc *p = myproc();
+
+  argaddr(0, &addr);
+  if(addr >= p->sz || addr + sizeof(msg) > p->sz)
+    return -1;
+  if(ringbuf_global_dequeue(&msg) < 0)
+    return -1;
+  if(copyout(p->pagetable, addr, (char*)&msg, sizeof(msg)) < 0)
+    return -1;
+  return 0;
 }

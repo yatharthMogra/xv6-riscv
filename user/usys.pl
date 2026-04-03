@@ -43,3 +43,5 @@ entry("sbrk");
 entry("pause");
 entry("uptime");
 entry("procinfo");
+entry("ringbuf_send");
+entry("ringbuf_recv");

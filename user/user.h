@@ -2,6 +2,11 @@
 
 struct stat;
 
+struct ringbuf_msg {
+  unsigned long long data[64];
+  unsigned int len;
+};
+
 struct pstat {
   int pid;
   char name[16];
@@ -37,6 +42,8 @@ char* sys_sbrk(int,int);
 int pause(int);
 int uptime(void);
 int procinfo(int, struct pstat*);
+int ringbuf_send(struct ringbuf_msg*);
+int ringbuf_recv(struct ringbuf_msg*);
 
 // ulib.c
 int stat(const char*, struct stat*);

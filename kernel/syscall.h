@@ -21,3 +21,5 @@
 #define SYS_mkdir  20
 #define SYS_close  21
 #define SYS_procinfo       22
+#define SYS_ringbuf_send   23
+#define SYS_ringbuf_recv   24
