@@ -4,6 +4,7 @@
 #include "riscv.h"
 #include "spinlock.h"
 #include "proc.h"
+#include "ringbuf.h"
 #include "defs.h"
 
 struct cpu cpus[NCPU];
@@ -59,6 +60,7 @@ procinit(void)
       p->state = UNUSED;
       p->kstack = KSTACK((int) (p - proc));
   }
+  ringbuf_ipc_init();
 }
 
 // Must be called with interrupts disabled,
