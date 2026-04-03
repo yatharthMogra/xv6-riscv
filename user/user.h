@@ -2,6 +2,18 @@
 
 struct stat;
 
+struct pstat {
+  int pid;
+  char name[16];
+  int state;
+  unsigned int sz;
+  unsigned int cpu_ticks;
+  int priority;
+  int queue_level;
+  int num_context_switches;
+  unsigned int parent_pid;
+};
+
 // system calls
 int fork(void);
 int exit(int) __attribute__((noreturn));
@@ -24,6 +36,7 @@ int getpid(void);
 char* sys_sbrk(int,int);
 int pause(int);
 int uptime(void);
+int procinfo(int, struct pstat*);
 
 // ulib.c
 int stat(const char*, struct stat*);

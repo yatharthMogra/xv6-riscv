@@ -84,6 +84,19 @@ enum procstate { UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 #define NUM_QUEUES 4
 #define MLFQ_AGING_THRESHOLD 100
 
+// User-visible process stats (keep in sync with user/user.h)
+struct pstat {
+  int pid;
+  char name[16];
+  int state;
+  uint sz;
+  uint cpu_ticks;
+  int priority;
+  int queue_level;
+  int num_context_switches;
+  uint parent_pid;
+};
+
 // Per-process state
 struct proc {
   struct spinlock lock;
@@ -115,3 +128,5 @@ struct proc {
   uint64 last_scheduled;       // Global ticks when last became RUNNING
   int slice_left;              // Timer ticks remaining in current slice
 };
+
+extern struct proc proc[NPROC];

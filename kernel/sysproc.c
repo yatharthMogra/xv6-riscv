@@ -107,3 +107,39 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+
+uint64
+sys_procinfo(void)
+{
+  int pid;
+  uint64 addr;
+  struct proc *p;
+  struct pstat st;
+  struct proc *cur = myproc();
+
+  argint(0, &pid);
+  argaddr(1, &addr);
+  if(addr >= cur->sz || addr + sizeof(st) > cur->sz)
+    return -1;
+
+  for(p = proc; p < &proc[NPROC]; p++){
+    acquire(&p->lock);
+    if(p->pid == pid){
+      st.pid = p->pid;
+      safestrcpy(st.name, p->name, sizeof(st.name));
+      st.state = p->state;
+      st.sz = (uint)p->sz;
+      st.cpu_ticks = p->cpu_ticks;
+      st.priority = p->priority;
+      st.queue_level = p->queue_level;
+      st.num_context_switches = p->context_switches;
+      st.parent_pid = (p->parent ? p->parent->pid : 0);
+      release(&p->lock);
+      if(copyout(cur->pagetable, addr, (char*)&st, sizeof(st)) < 0)
+        return -1;
+      return 0;
+    }
+    release(&p->lock);
+  }
+  return -1;
+}
