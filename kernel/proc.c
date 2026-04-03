@@ -20,6 +20,9 @@ static void freeproc(struct proc *p);
 
 extern char trampoline[]; // trampoline.S
 
+extern uint ticks;
+extern struct spinlock tickslock;
+
 // helps ensure that wakeups of wait()ing
 // parents are not lost. helps obey the
 // memory model when using p->parent.
@@ -145,6 +148,13 @@ found:
   memset(&p->context, 0, sizeof(p->context));
   p->context.ra = (uint64)forkret;
   p->context.sp = p->kstack + PGSIZE;
+
+  p->cpu_ticks = 0;
+  p->priority = 0;
+  p->queue_level = 0;
+  p->context_switches = 0;
+  p->last_scheduled = 0;
+  p->slice_left = 1;
 
   return p;
 }
@@ -438,22 +448,39 @@ scheduler(void)
     intr_off();
 
     int found = 0;
+    struct proc *choice = 0;
+
     for(p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
-      if(p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
-        p->state = RUNNING;
-        c->proc = p;
-        swtch(&c->context, &p->context);
-
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
-        c->proc = 0;
-        found = 1;
+      if(p->state != RUNNABLE) {
+        release(&p->lock);
+        continue;
       }
-      release(&p->lock);
+      if(choice == 0 || p->queue_level < choice->queue_level) {
+        if(choice)
+          release(&choice->lock);
+        choice = p;
+      } else {
+        release(&p->lock);
+      }
+    }
+
+    if(choice) {
+      choice->state = RUNNING;
+      choice->slice_left = 1 << choice->queue_level;
+      if(choice->slice_left < 1)
+        choice->slice_left = 1;
+      acquire(&tickslock);
+      choice->last_scheduled = ticks;
+      release(&tickslock);
+      choice->context_switches++;
+      choice->priority = choice->queue_level;
+      c->proc = choice;
+      swtch(&c->context, &choice->context);
+
+      c->proc = 0;
+      found = 1;
+      release(&choice->lock);
     }
     if(found == 0) {
       // nothing to run; stop running on this core until an interrupt.
@@ -498,6 +525,50 @@ yield(void)
   p->state = RUNNABLE;
   sched();
   release(&p->lock);
+}
+
+// Timer interrupt while running user (or kernel on behalf of proc): CPU accounting and slice.
+void
+mlfq_tick(void)
+{
+  struct proc *p = myproc();
+
+  if(p == 0)
+    return;
+
+  acquire(&p->lock);
+  p->cpu_ticks++;
+  p->slice_left--;
+  if(p->slice_left <= 0) {
+    if(p->queue_level < NUM_QUEUES - 1)
+      p->queue_level++;
+    p->priority = p->queue_level;
+    release(&p->lock);
+    yield();
+    return;
+  }
+  release(&p->lock);
+}
+
+// Called from clockintr on boot CPU only.
+void
+mlfq_aging(void)
+{
+  static int aging_counter;
+  struct proc *pp;
+
+  if(++aging_counter <= MLFQ_AGING_THRESHOLD)
+    return;
+  aging_counter = 0;
+
+  for(pp = proc; pp < &proc[NPROC]; pp++){
+    acquire(&pp->lock);
+    if(pp->state != UNUSED){
+      pp->queue_level = 0;
+      pp->priority = 0;
+    }
+    release(&pp->lock);
+  }
 }
 
 // A fork child's very first scheduling by scheduler()

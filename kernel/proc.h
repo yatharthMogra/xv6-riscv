@@ -81,6 +81,9 @@ struct trapframe {
 
 enum procstate { UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 
+#define NUM_QUEUES 4
+#define MLFQ_AGING_THRESHOLD 100
+
 // Per-process state
 struct proc {
   struct spinlock lock;
@@ -104,4 +107,11 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
+
+  uint cpu_ticks;              // Timer ticks while RUNNING on some CPU
+  int priority;                // Mirrors scheduling preference (see queue_level)
+  int queue_level;             // MLFQ: 0 = highest
+  int context_switches;        // Times selected to run by scheduler
+  uint64 last_scheduled;       // Global ticks when last became RUNNING
+  int slice_left;              // Timer ticks remaining in current slice
 };

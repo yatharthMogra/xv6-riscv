@@ -80,9 +80,9 @@ usertrap(void)
   if(killed(p))
     kexit(-1);
 
-  // give up the CPU if this is a timer interrupt.
+  // give up the CPU when the MLFQ slice expires (may not yield every tick).
   if(which_dev == 2)
-    yield();
+    mlfq_tick();
 
   prepare_return();
 
@@ -151,9 +151,8 @@ kerneltrap()
     panic("kerneltrap");
   }
 
-  // give up the CPU if this is a timer interrupt.
   if(which_dev == 2 && myproc() != 0)
-    yield();
+    mlfq_tick();
 
   // the yield() may have caused some traps to occur,
   // so restore trap registers for use by kernelvec.S's sepc instruction.
@@ -169,6 +168,7 @@ clockintr()
     ticks++;
     wakeup(&ticks);
     release(&tickslock);
+    mlfq_aging();
   }
 
   // ask for the next timer interrupt. this also clears
